@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIFA WC 26 Tracker</title>
+
+<style>
+*{
+box-sizing:border-box;
+-webkit-tap-highlight-color:transparent;
+}
+
+html{
+scroll-behavior:smooth;
+}
+
+body{
+margin:0;
+font-family:Arial,sans-serif;
+background:linear-gradient(to bottom,#08111f,#10233f);
+color:white;
+padding-bottom:120px;
+}
+
+.topbar{
+position:sticky;
+top:0;
+z-index:999;
+background:rgba(5,10,20,.94);
+backdrop-filter:blur(14px);
+padding:12px 8px;
+border-bottom:1px solid rgba(255,255,255,.08);
+}
+
+.title{
+font-size:30px;
+font-weight:900;
+margin-bottom:14px;
+cursor:pointer;
+user-select:none;
+}
+
+.menu-buttons{
+display:flex;
+gap:8px;
+margin-bottom:12px;
+}
+
+.menu-btn{
+flex:1;
+background:#1e293b;
+color:white;
+border:none;
+padding:14px;
+border-radius:18px;
+font-size:18px;
+font-weight:900;
+cursor:pointer;
+transition:.15s;
+}
+
+.menu-btn.active{
+background:#2563eb;
+}
+
+.progress-box{
+background:#1e293b;
+padding:14px;
+border-radius:20px;
+margin-bottom:12px;
+}
+
+.progress-text{
+display:flex;
+justify-content:space-between;
+font-weight:900;
+font-size:19px;
+margin-bottom:10px;
+}
+
+.progress-bar{
+height:16px;
+background:#334155;
+border-radius:999px;
+overflow:hidden;
+}
+
+.progress-fill{
+height:100%;
+width:0%;
+background:linear-gradient(90deg,#22c55e,#4ade80);
+transition:.2s;
+}
+
+.drawer{
+margin-bottom:10px;
+}
+
+.drawer-handle{
+width:100%;
+background:#334155;
+padding:12px;
+border-radius:16px;
+text-align:center;
+font-weight:900;
+font-size:17px;
+cursor:pointer;
+user-select:none;
+}
+
+.drawer-content{
+max-height:0;
+overflow:hidden;
+transition:max-height .3s ease;
+}
+
+.drawer-content.open{
+max-height:700px;
+margin-top:10px;
+}
+
+.nav-grid{
+display:grid;
+grid-template-columns:repeat(4,1fr);
+gap:8px;
+}
+
+.nav-btn{
+background:#1e293b;
+color:white;
+text-decoration:none;
+padding:12px 6px;
+border-radius:14px;
+text-align:center;
+font-weight:900;
+font-size:14px;
+border:1px solid rgba(255,255,255,.08);
+}
+
+.mode-box{
+display:flex;
+justify-content:flex-end;
+margin-bottom:10px;
+}
+
+.mode-toggle{
+width:48px;
+height:48px;
+border-radius:14px;
+border:none;
+font-size:28px;
+font-weight:900;
+color:white;
+cursor:pointer;
+}
+
+.mode-add{
+background:#22c55e;
+}
+
+.mode-remove{
+background:#dc2626;
+}
+
+.group{
+padding:18px 8px 0;
+}
+
+.group-title{
+font-size:40px;
+font-weight:900;
+margin-bottom:16px;
+padding-left:4px;
+}
+
+.team{
+padding:14px;
+border-radius:24px;
+margin-bottom:14px;
+box-shadow:0 8px 24px rgba(0,0,0,.25);
+}
+
+.team-header{
+font-size:25px;
+font-weight:900;
+margin-bottom:14px;
+}
+
+.stickers{
+display:grid;
+grid-template-columns:repeat(4,1fr);
+gap:8px;
+}
+
+.sticker{
+height:66px;
+border-radius:14px;
+background:#475569;
+display:flex;
+align-items:center;
+justify-content:center;
+font-weight:900;
+font-size:18px;
+border:2px solid rgba(255,255,255,.08);
+transition:.15s;
+user-select:none;
+text-align:center;
+padding:2px;
+}
+
+.sticker:active{
+transform:scale(.93);
+}
+
+.checked{
+background:#22c55e;
+}
+
+.hidden{
+display:none;
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+
+<div class="title" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+⚽ FIFA WC 26
+</div>
+
+<div class="menu-buttons">
+<button class="menu-btn active" id="albumBtn">ÁLBUM</button>
+<button class="menu-btn" id="repesBtn">REPES</button>
+</div>
+
+<div class="progress-box">
+<div class="progress-text">
+<span id="counter">0 / 980</span>
+<span id="percentage">0%</span>
+</div>
+<div class="progress-bar">
+<div class="progress-fill" id="progressFill"></div>
+</div>
+</div>
+
+<div class="drawer">
+<div class="drawer-handle" id="drawerHandle">☰ GRUPOS</div>
+<div class="drawer-content" id="drawerContent">
+<div class="nav-grid" id="navGrid"></div>
+</div>
+</div>
+
+<div class="mode-box hidden" id="modeBox">
+<button class="mode-toggle mode-add" id="modeToggle">+</button>
+</div>
+
+</div>
+
+<div id="app"></div>
+
+<script>
+
+const TOTAL_CARDS = 980;
+
+/* MIGRACIÓN AUTOMÁTICA DESDE VERSIONES ANTIGUAS */
+
+if(!localStorage.getItem('wc26_migrated')){
+
+Object.keys(localStorage).forEach(key=>{
+
+if(
+!key.startsWith('album-') &&
+!key.startsWith('repes-') &&
+localStorage.getItem(key) === '1'
+){
+localStorage.setItem('album-' + key,'1');
+}
+
+});
+
+localStorage.setItem('wc26_migrated','1');
+
+}
+let currentMode = 'album';
+let repeMode = 'add';
+
+const groups = [
+{id:'fifa',group:'FIFA',teams:[{name:'FIFA ⭐',color:'#111827',text:'#ffffff',cards:20}]},
+{id:'a',group:'Grupo A',teams:[{name:'MEX 🇲🇽',color:'#0f9d58',text:'#ffffff'},{name:'RSA 🇿🇦',color:'#15803d',text:'#ffeb3b'},{name:'KOR 🇰🇷',color:'#ffffff',text:'#d00000'},{name:'CZE 🇨🇿',color:'#2563eb',text:'#ffffff'}]},
+{id:'b',group:'Grupo B',teams:[{name:'CAN 🇨🇦',color:'#d00000',text:'#ffffff'},{name:'BIH 🇧🇦',color:'#1d4ed8',text:'#ffeb3b'},{name:'QAT 🇶🇦',color:'#7a1631',text:'#ffffff'},{name:'SUI 🇨🇭',color:'#d00000',text:'#ffffff'}]},
+{id:'c',group:'Grupo C',teams:[{name:'BRA 🇧🇷',color:'#15803d',text:'#ffeb3b'},{name:'MAR 🇲🇦',color:'#b91c1c',text:'#ffffff'},{name:'HAI 🇭🇹',color:'#1d4ed8',text:'#ffffff'},{name:'SCO 🏴󠁧󠁢󠁳󠁣󠁴󠁿',color:'#2563eb',text:'#ffffff'}]},
+{id:'d',group:'Grupo D',teams:[{name:'USA 🇺🇸',color:'#1d4ed8',text:'#ffffff'},{name:'PAR 🇵🇾',color:'#d00000',text:'#ffffff'},{name:'AUS 🇦🇺',color:'#1e3a8a',text:'#ffeb3b'},{name:'TUR 🇹🇷',color:'#b91c1c',text:'#ffffff'}]},
+{id:'e',group:'Grupo E',teams:[{name:'GER 🇩🇪',color:'#111111',text:'#ffffff'},{name:'CUW 🇨🇼',color:'#1d4ed8',text:'#ffeb3b'},{name:'CIV 🇨🇮',color:'#ea580c',text:'#ffffff'},{name:'ECU 🇪🇨',color:'#facc15',text:'#111111'}]},
+{id:'f',group:'Grupo F',teams:[{name:'NED 🇳🇱',color:'#ea580c',text:'#ffffff'},{name:'JPN 🇯🇵',color:'#ffffff',text:'#d00000'},{name:'SWE 🇸🇪',color:'#1d4ed8',text:'#ffeb3b'},{name:'TUN 🇹🇳',color:'#d00000',text:'#ffffff'}]},
+{id:'g',group:'Grupo G',teams:[{name:'BEL 🇧🇪',color:'#111111',text:'#facc15'},{name:'EGY 🇪🇬',color:'#b91c1c',text:'#ffffff'},{name:'IRN 🇮🇷',color:'#15803d',text:'#ffffff'},{name:'NZL 🇳🇿',color:'#111827',text:'#ffffff'}]},
+{id:'h',group:'Grupo H',teams:[{name:'ESP 🇪🇸',color:'#c1121f',text:'#ffd60a'},{name:'CPV 🇨🇻',color:'#1d4ed8',text:'#ffffff'},{name:'KSA 🇸🇦',color:'#15803d',text:'#ffffff'},{name:'URU 🇺🇾',color:'#60a5fa',text:'#ffffff'}]},
+{id:'i',group:'Grupo I',teams:[{name:'FRA 🇫🇷',color:'#1d4ed8',text:'#ffffff'},{name:'SEN 🇸🇳',color:'#15803d',text:'#ffeb3b'},{name:'IRQ 🇮🇶',color:'#111111',text:'#ffffff'},{name:'NOR 🇳🇴',color:'#b91c1c',text:'#ffffff'}]},
+{id:'j',group:'Grupo J',teams:[{name:'ARG 🇦🇷',color:'#60a5fa',text:'#ffffff'},{name:'ALG 🇩🇿',color:'#15803d',text:'#ffffff'},{name:'AUT 🇦🇹',color:'#d00000',text:'#ffffff'},{name:'JOR 🇯🇴',color:'#111111',text:'#ffffff'}]},
+{id:'k',group:'Grupo K',teams:[{name:'POR 🇵🇹',color:'#d00000',text:'#15803d'},{name:'COD 🇨🇩',color:'#1d4ed8',text:'#facc15'},{name:'UZB 🇺🇿',color:'#60a5fa',text:'#ffffff'},{name:'COL 🇨🇴',color:'#facc15',text:'#2563eb'}]},
+{id:'l',group:'Grupo L',teams:[{name:'ENG 🏴󠁧󠁢󠁥󠁮󠁧󠁿',color:'#ffffff',text:'#d00000'},{name:'CRO 🇭🇷',color:'#dc2626',text:'#ffffff'},{name:'GHA 🇬🇭',color:'#111111',text:'#facc15'},{name:'PAN 🇵🇦',color:'#1d4ed8',text:'#ffffff'}]},
+{id:'cocacola',group:'Coca Cola',teams:[{name:'COCA COLA 🥤',color:'#d00000',text:'#ffffff',cards:12}]}
+];
+
+const app = document.getElementById('app');
+const navGrid = document.getElementById('navGrid');
+
+/* NAV */
+
+groups.forEach(group=>{
+const btn = document.createElement('a');
+btn.href = '#' + group.id;
+btn.className = 'nav-btn';
+btn.innerText = group.group;
+navGrid.appendChild(btn);
+});
+
+/* GROUPS */
+
+groups.forEach(group=>{
+
+const groupDiv = document.createElement('div');
+groupDiv.className = 'group';
+groupDiv.id = group.id;
+
+groupDiv.innerHTML = `<div class="group-title">${group.group}</div>`;
+
+group.teams.forEach(team=>{
+
+const cardCount = team.cards || 20;
+
+const teamDiv = document.createElement('div');
+teamDiv.className = 'team';
+teamDiv.style.background = team.color;
+
+let stickersHTML = '';
+
+const isFifa = team.name === 'FIFA ⭐';
+
+for(let i=0;i<cardCount;i++){
+
+stickersHTML += `
+<div class="sticker" data-id="${team.name}-${isFifa ? String(i).padStart(2,'0') : i+1}" data-number="${isFifa ? String(i).padStart(2,'0') : i+1}">
+${isFifa ? String(i).padStart(2,'0') : i+1}
+</div>`;
+
+}
+
+teamDiv.innerHTML = `
+<div class="team-header" style="color:${team.text}">
+${team.name}
+</div>
+<div class="stickers">${stickersHTML}</div>`;
+
+groupDiv.appendChild(teamDiv);
+
+});
+
+app.appendChild(groupDiv);
+
+});
+
+/* DRAWER */
+
+const drawerHandle = document.getElementById('drawerHandle');
+const drawerContent = document.getElementById('drawerContent');
+
+drawerHandle.addEventListener('click',()=>{
+drawerContent.classList.toggle('open');
+drawerHandle.innerText = drawerContent.classList.contains('open') ? '✕ CERRAR' : '☰ GRUPOS';
+});
+
+/* MODES */
+
+const albumBtn = document.getElementById('albumBtn');
+const repesBtn = document.getElementById('repesBtn');
+const modeBox = document.getElementById('modeBox');
+const modeToggle = document.getElementById('modeToggle');
+
+albumBtn.addEventListener('click',()=>{
+currentMode = 'album';
+albumBtn.classList.add('active');
+repesBtn.classList.remove('active');
+modeBox.classList.add('hidden');
+/* MARCAR CROMOS QUE TENÍAS EN LA VERSIÓN ANTERIOR */
+
+['09','11','14','15'].forEach(num=>{
+localStorage.setItem('album-FIFA ⭐-' + num,'1');
+});
+
+renderAll();
+});
+
+repesBtn.addEventListener('click',()=>{
+currentMode = 'repes';
+repesBtn.classList.add('active');
+albumBtn.classList.remove('active');
+modeBox.classList.remove('hidden');
+renderAll();
+});
+
+modeToggle.addEventListener('click',()=>{
+if(repeMode === 'add'){
+repeMode = 'remove';
+modeToggle.innerText = '-';
+modeToggle.classList.remove('mode-add');
+modeToggle.classList.add('mode-remove');
+}else{
+repeMode = 'add';
+modeToggle.innerText = '+';
+modeToggle.classList.add('mode-add');
+modeToggle.classList.remove('mode-remove');
+}
+});
+
+/* STICKERS */
+
+const stickers = document.querySelectorAll('.sticker');
+
+stickers.forEach(sticker=>{
+
+sticker.addEventListener('click',()=>{
+
+const id = sticker.dataset.id;
+const num = sticker.dataset.number;
+
+if(currentMode === 'album'){
+
+sticker.classList.toggle('checked');
+
+if(sticker.classList.contains('checked')){
+localStorage.setItem('album-'+id,'1');
+sticker.innerHTML = '✓';
+}else{
+localStorage.removeItem('album-'+id);
+sticker.innerHTML = num;
+}
+
+}else{
+
+let count = parseInt(localStorage.getItem('repes-'+id) || '0');
+
+if(repeMode === 'add'){
+count++;
+}else{
+count--;
+if(count < 0) count = 0;
+}
+
+localStorage.setItem('repes-'+id,count);
+
+}
+
+renderAll();
+
+});
+
+});
+
+function renderAll(){
+
+stickers.forEach(sticker=>{
+
+const id = sticker.dataset.id;
+const num = sticker.dataset.number;
+
+sticker.classList.remove('checked');
+
+if(currentMode === 'album'){
+
+const saved = localStorage.getItem('album-'+id);
+
+if(saved === '1'){
+sticker.classList.add('checked');
+sticker.innerHTML = '✓';
+}else{
+sticker.innerHTML = num;
+}
+
+}else{
+
+const count = parseInt(localStorage.getItem('repes-'+id) || '0');
+
+if(count > 0){
+sticker.classList.add('checked');
+sticker.innerHTML = `${num}<br>x${count}`;
+}else{
+sticker.innerHTML = num;
+}
+
+}
+
+});
+
+updateProgress();
+
+}
+
+function updateProgress(){
+
+if(currentMode === 'album'){
+
+const checked = Object.keys(localStorage)
+.filter(k=>k.startsWith('album-')).length;
+
+const percent = ((checked/TOTAL_CARDS)*100).toFixed(1);
+
+document.getElementById('counter').innerText = `${checked} / ${TOTAL_CARDS}`;
+document.getElementById('percentage').innerText = `${percent}%`;
+document.getElementById('progressFill').style.width = `${percent}%`;
+
+}else{
+
+let total = 0;
+
+Object.keys(localStorage).forEach(k=>{
+if(k.startsWith('repes-')){
+total += parseInt(localStorage.getItem(k) || '0');
+}
+});
+
+const percent = ((total/TOTAL_CARDS)*100).toFixed(1);
+
+document.getElementById('counter').innerText = `${total} REPES`;
+document.getElementById('percentage').innerText = `${percent}%`;
+document.getElementById('progressFill').style.width = `${percent}%`;
+
+}
+
+}
+
+renderAll();
+
+</script>
+
+</body>
+</html>
